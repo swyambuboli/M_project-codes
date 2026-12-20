@@ -118,7 +118,7 @@ export const RoleLoginPage = () => {
       const loggedInUser = await login(email, password, formattedRole);
       navigate(`/${loggedInUser.role.toLowerCase()}/home`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please verify credentials.');
+      setError(err.response?.data?.message || 'Login failed. Please verify the  credentials.');
     } finally {
       setLoading(false);
     }
