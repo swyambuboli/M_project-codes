@@ -7,6 +7,7 @@ export const RegisterCustomerPage = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
 
+  // Single controlled state object for all customer registration fields
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -20,9 +21,10 @@ export const RegisterCustomerPage = () => {
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  // Submit user credentials and nested role-specific profileData to the backend
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -30,15 +32,15 @@ export const RegisterCustomerPage = () => {
 
     try {
       await register({
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
         role: 'Customer',
-        fullName: formData.fullName,
-        phone: formData.phone,
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim(),
         profileData: {
-          organization: formData.organization,
-          address: formData.address,
-          department: formData.department
+          organization: formData.organization.trim(),
+          address: formData.address.trim(),
+          department: formData.department.trim()
         }
       });
       navigate('/customer/home');
@@ -107,6 +109,7 @@ export const RegisterCustomerPage = () => {
               <input
                 type="password"
                 required
+                minLength={6}
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
@@ -161,7 +164,7 @@ export const RegisterCustomerPage = () => {
               onChange={handleChange}
               placeholder="Campus Gate 2, Tech Park, Bengaluru"
               className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-white text-sm focus:border-teal-500 focus:outline-none resize-none"
-            ></textarea>
+            />
           </div>
 
           <button
@@ -169,7 +172,7 @@ export const RegisterCustomerPage = () => {
             disabled={loading}
             className="w-full py-3 bg-teal-500 hover:bg-teal-600 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-teal-500/20 disabled:opacity-50 mt-2"
           >
-            {loading ? 'Creating Customer Profile in PostgreSQL...' : 'Complete Customer Registration'}
+            {loading ? 'Creating account...' : 'Complete Customer Registration'}
           </button>
         </form>
       </div>
