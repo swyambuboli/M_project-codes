@@ -8,7 +8,7 @@ async function seedDatabase() {
   try {
     await client.query('BEGIN');
 
-    // 1. Clear existing seed data safely
+    //  Clear existing seed data safely
     await client.query(
       'TRUNCATE TABLE audit_logs, notifications, payments, reconciliations, invoices, goods_receipts, stock_reservations, purchase_orders, vendor_enquiry_responses, vendor_enquiries, request_approvals, purchase_requests, shop_stock, vendor_stock, products, finance_profiles, warehouse_profiles, vendor_profiles, shopkeeper_profiles, customer_profiles, users RESTART IDENTITY CASCADE'
     );
@@ -17,7 +17,7 @@ async function seedDatabase() {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('pass123', salt);
 
-    // 2. Insert demo users across all 6 roles
+    // Insert demo users across all 6 roles
     const usersData = [
       { email: 'customer@procurement.com', name: 'Arun Sharma', role: 'Customer', phone: '+91 98450 12345' },
       { email: 'customer2@procurement.com', name: 'Priya Rao', role: 'Customer', phone: '+91 98860 67890' },
@@ -45,7 +45,7 @@ async function seedDatabase() {
     }
     console.log('Users with real Indian names inserted successfully.');
 
-    // 3. Insert Role Profiles
+    // Insert Role Profiles
     // Customers
     await client.query(
       `INSERT INTO customer_profiles (user_id, organization, address, department) VALUES
@@ -100,7 +100,7 @@ async function seedDatabase() {
 
     console.log('Role profiles inserted.');
 
-    // 4. Insert Authentic Indian Groceries Catalog
+    // Insert Authentic Indian Groceries Catalog
     const productsData = [
       { name: 'Aashirvaad Shubh Shanti Chakki Atta (10 kg)', category: 'Flours & Atta', unit: 'Bags', description: '100% whole wheat stone-ground chakki fresh superior MP wheat flour (10 kg bag)' },
       { name: 'India Gate Classic Basmati Rice (5 kg)', category: 'Rice & Grains', unit: 'Bags', description: 'Premium aged extra-long grain aromatic royal basmati rice (5 kg pack)' },
@@ -135,7 +135,7 @@ async function seedDatabase() {
     }
     console.log('20 Indian grocery staple products inserted.');
 
-    // 5. Insert Vendor Wholesale Stock & Pricing
+    //  Insert Vendor Wholesale Stock & Pricing
     // Demonstrating ENGINE 2 (Single-vendor Full-Quantity Filter & Lowest Price Sorting):
     // For Aashirvaad Atta (10 kg) [Target Requisition = 20 Bags]:
     // Vendor A (Omkar Agro): Stock = 15 bags @ ₹410.00 (INSUFFICIENT -> Filtered out by E2)
