@@ -53,7 +53,7 @@ const PurchaseOrderDetails = () => {
   };
 
   if (loading) return <div className="p-8 text-center text-xs text-slate-500">Loading purchase order...</div>;
-  if (!order) return <div className="space-y-4"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-xs text-rose-800">{error || 'Purchase order not found.'}</p><Link to="/shopkeeper/orders" className="text-xs font-bold text-teal-700">Back to orders</Link></div>;
+  if (!order) return <div className="space-y-4"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-xs text-rose-800">{error || 'Purchase order is not found.'}</p><Link to="/shopkeeper/orders" className="text-xs font-bold text-teal-700">Back to orders</Link></div>;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
