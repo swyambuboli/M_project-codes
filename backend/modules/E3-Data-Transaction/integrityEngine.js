@@ -3,7 +3,7 @@ import WorkflowEngine from '../E1-Workflow/workflowEngine.js';
 
 export class IntegrityAndReconciliationEngine {
   /**
-   * Performs automated 3-Way Matching across Purchase Order, Goods Receipt (GRN), and Vendor Invoice.
+   * Performs automated 3-Way Matching across Purchase Order , Goods Receipt (GRN), and Vendor Invoice.
    */
   static async performThreeWayMatch(poId, grnId, invoiceId, financeUserId, client = pool) {
     // 1. Fetch Purchase Order
