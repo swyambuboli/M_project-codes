@@ -1,12 +1,17 @@
 import pool from '../../config/db.js';
 import WorkflowEngine from '../E1-Workflow/workflowEngine.js';
 
+const httpError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
 export class IntegrityAndReconciliationEngine {
   /**
-   * Performs automated 3-Way Matching across Purchase Order , Goods Receipt (GRN), and Vendor Invoice.
+   * Performs automated 3-Way Matching across Purchase Order, Goods Receipt (GRN), and Vendor Invoice.
    */
   static async performThreeWayMatch(poId, grnId, invoiceId, financeUserId, client = pool) {
-    // 1. Fetch Purchase Order
     const poRes = await client.query(
       `SELECT po.*, p.name AS product_name, v.full_name AS vendor_name
        FROM purchase_orders po
@@ -16,13 +21,10 @@ export class IntegrityAndReconciliationEngine {
       [poId]
     );
     if (poRes.rows.length === 0) {
-      const err = new Error('Purchase Order not found for reconciliation.');
-      err.statusCode = 404;
-      throw err;
+      throw httpError('Purchase Order not found for reconciliation.', 404);
     }
     const po = poRes.rows[0];
 
-    // 2. Fetch Goods Receipt (GRN)
     const grnRes = await client.query(
       `SELECT grn.*, receiver.full_name AS receiver_name,
               CASE WHEN grn.shopkeeper_id IS NOT NULL THEN 'Shopkeeper' ELSE 'Warehouse' END AS receiver_role
@@ -32,13 +34,10 @@ export class IntegrityAndReconciliationEngine {
       [grnId, poId]
     );
     if (grnRes.rows.length === 0) {
-      const err = new Error('Goods Receipts Note (GRN) not found or does not link to this Purchase Order.');
-      err.statusCode = 404;
-      throw err;
+      throw httpError('Goods Receipts Note (GRN) not found or does not link to this Purchase Order.', 404);
     }
     const grn = grnRes.rows[0];
 
-    // 3. Fetch Vendor Invoice
     const invRes = await client.query(
       `SELECT inv.*, v.full_name AS invoice_vendor_name
        FROM invoices inv
@@ -47,42 +46,32 @@ export class IntegrityAndReconciliationEngine {
       [invoiceId, poId]
     );
     if (invRes.rows.length === 0) {
-      const err = new Error('Vendor Invoice not found or does not link to this Purchase Order.');
-      err.statusCode = 404;
-      throw err;
+      throw httpError('Vendor Invoice not found or does not link to this Purchase Order.', 404);
     }
     const inv = invRes.rows[0];
 
-    // 4. Detailed comparison checks
+    // Compare vendor, quantities, damages/shortages, and total amounts
     const discrepancies = [];
 
-    // Check Vendor identity
     if (Number(po.vendor_id) !== Number(inv.vendor_id)) {
       discrepancies.push(`Vendor mismatch: PO vendor ID (${po.vendor_id}) does not match Invoice vendor ID (${inv.vendor_id}).`);
     }
-
-    // Check Quantity (PO ordered vs GRN received vs Invoice billed)
     if (Number(po.quantity) !== Number(inv.quantity)) {
       discrepancies.push(`Quantity mismatch: PO requested ${po.quantity} units, but Invoice billed for ${inv.quantity} units.`);
     }
-
     if (Number(grn.received_quantity) !== Number(po.quantity)) {
       discrepancies.push(`Receipt mismatch: ${grn.receiver_role} reported ${grn.received_quantity} units out of ${po.quantity} ordered units.`);
     }
-
     if (Number(grn.damaged_quantity) > 0) {
       discrepancies.push(`Damage alert: ${grn.receiver_role} reported ${grn.damaged_quantity} damaged units.`);
     }
-
     if (Number(grn.missing_quantity) > 0) {
       discrepancies.push(`Shortage alert: ${grn.receiver_role} reported ${grn.missing_quantity} missing units.`);
     }
 
-    // Check Amounts
     const poTotal = Number(po.total_amount);
     const invTotal = Number(inv.total_amount);
     const amountDifference = Math.abs(poTotal - invTotal);
-
     if (amountDifference > 0.01) {
       discrepancies.push(`Amount mismatch: PO total is ₹${poTotal.toFixed(2)}, but Invoice total is ₹${invTotal.toFixed(2)} (Difference: ₹${amountDifference.toFixed(2)}).`);
     }
@@ -94,7 +83,6 @@ export class IntegrityAndReconciliationEngine {
       ? 'All three records (PO, GRN, and Invoice) matched perfectly across quantities, pricing, and vendors.'
       : discrepancies.join(' | ');
 
-    // Save reconciliation record in DB
     const insertRes = await client.query(
       `INSERT INTO reconciliations (
         rec_number, po_id, grn_id, invoice_id, finance_id, is_matched,
@@ -121,13 +109,12 @@ export class IntegrityAndReconciliationEngine {
   }
 
   /**
-   * Process and record payment for an approved reconciliation.
-   * If reconciliation is not matched or is mismatched, payment is strictly blocked.
+   * Processes and records payment for an approved reconciliation.
+   * Strictly blocks payment if reconciliation failed or was already paid.
    */
   static async recordPaymentAndComplete({
     reconciliationId, paymentMethod, referenceNumber, financeUserId, client
   }) {
-    // 1. Verify reconciliation record
     const recRes = await client.query(
       `SELECT r.*, po.request_id, po.vendor_id, po.shopkeeper_id, po.po_number, inv.invoice_number, req.customer_id
        FROM reconciliations r
@@ -137,38 +124,28 @@ export class IntegrityAndReconciliationEngine {
        WHERE r.id = $1`,
       [reconciliationId]
     );
-
     if (recRes.rows.length === 0) {
-      const err = new Error('Reconciliation record not found.');
-      err.statusCode = 404;
-      throw err;
+      throw httpError('Reconciliation record not found.', 404);
     }
-
     const rec = recRes.rows[0];
 
-    // BLOCK PAYMENT ON MISMATCH
     if (!rec.is_matched || rec.status !== 'Approved') {
-      const err = new Error(
-        `PAYMENT BLOCKED: Three-way reconciliation failed. Discrepancies exist: ${rec.discrepancy_details}`
+      throw httpError(
+        `PAYMENT BLOCKED: Three-way reconciliation failed. Discrepancies exist: ${rec.discrepancy_details}`,
+        400
       );
-      err.statusCode = 400;
-      throw err;
     }
 
-    // Check if payment already made
     const existingPay = await client.query(
       'SELECT id FROM payments WHERE reconciliation_id = $1',
       [reconciliationId]
     );
     if (existingPay.rows.length > 0) {
-      const err = new Error('Payment has already been processed for this reconciliation.');
-      err.statusCode = 400;
-      throw err;
+      throw httpError('Payment has already been processed for this reconciliation.', 400);
     }
 
     const paymentNumber = `PAY-${Date.now().toString().slice(-6)}`;
 
-    // 2. Insert Payment Record
     const payRes = await client.query(
       `INSERT INTO payments (payment_number, reconciliation_id, invoice_id, po_id, finance_id, amount, payment_method, reference_number, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Completed')
@@ -176,19 +153,12 @@ export class IntegrityAndReconciliationEngine {
       [paymentNumber, reconciliationId, rec.invoice_id, rec.po_id, financeUserId, rec.invoice_amount, paymentMethod || 'Corporate NEFT Transfer', referenceNumber]
     );
 
-    // 3. Update Invoice status to 'Paid'
-    await client.query(
-      `UPDATE invoices SET status = 'Paid' WHERE id = $1`,
-      [rec.invoice_id]
-    );
-
-    // 4. Update Request status to 'Completed'
+    await client.query(`UPDATE invoices SET status = 'Paid' WHERE id = $1`, [rec.invoice_id]);
     await client.query(
       `UPDATE purchase_requests SET status = 'Completed', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
       [rec.request_id]
     );
 
-    // 5. Notify Customer, Shopkeeper, and Vendor
     await WorkflowEngine.sendNotification({
       recipientId: rec.customer_id,
       eventType: 'REQUEST_COMPLETED',
@@ -219,7 +189,6 @@ export class IntegrityAndReconciliationEngine {
       client
     });
 
-    // 6. Write Audit Log
     await WorkflowEngine.logAudit({
       actorId: financeUserId,
       actorRole: 'Finance',
