@@ -46,7 +46,7 @@ export class WorkflowEngine {
       );
       return res.rows[0];
     } catch (err) {
-      console.error('Fail  to dispatch notification:', err);
+      console.error('Notification delivery failed:', err);
     }
   }
 
