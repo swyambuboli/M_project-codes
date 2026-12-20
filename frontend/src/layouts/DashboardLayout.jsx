@@ -11,7 +11,7 @@ export const DashboardLayout = () => {
       {/* Sidebar */}
       <Sidebar isMobileOpen={isMobileOpen} closeMobile={() => setIsMobileOpen(false)} />
 
-      {/* Main Content Area */}
+      {/* Main Content  Area */}
       <div className="flex-1 lg:pl-72 flex flex-col min-h-screen">
         <Navbar openMobile={() => setIsMobileOpen(true)} />
         <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
