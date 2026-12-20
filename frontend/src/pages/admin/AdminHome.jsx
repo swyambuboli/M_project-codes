@@ -53,6 +53,7 @@ const AdminHome = () => {
   const [adminRegistrationOpen, setAdminRegistrationOpen] = useState(false);
   const [modalError, setModalError] = useState('');
 
+  // Fetch all admin dashboard datasets in parallel
   const loadData = useCallback(async () => {
     setLoading(true);
     setPageError('');
@@ -86,6 +87,7 @@ const AdminHome = () => {
     loadData();
   }, [loadData]);
 
+  // Shared wrapper for admin mutations: manages busy state, feedback banners, and data refresh
   const runAction = async (action, successMessage) => {
     setBusy(true);
     setPageError('');
@@ -156,6 +158,7 @@ const AdminHome = () => {
     `${user.full_name}'s account ${user.is_active ? 'deactivated' : 'activated'}.`
   );
 
+  // Soft-deletes or restores a catalog product so past order history stays intact
   const toggleProduct = (product) => {
     if (product.is_active && !window.confirm(`Delete ${product.name} from the active catalog? Its order history will be preserved.`)) return;
     return runAction(
@@ -415,11 +418,18 @@ const AdminHome = () => {
             <p className="text-xs text-slate-500">{listingEditor.store_name}{listingEditor.branch ? ` · ${listingEditor.branch}` : ''}</p>
             <FormField label="Available stock" name="availableStock" type="number" min="0" step="1" defaultValue={listingEditor.available_stock} required />
             <FormField label="Unit price (₹)" name="unitPrice" type="number" min="0.01" step="0.01" defaultValue={listingEditor.unit_price} required />
-            <FormField label="Expiry date" name="expiryDate" type="date" defaultValue={String(listingEditor.expiry_date).slice(0, 10)} required />
+            <FormField
+              label="Expiry date"
+              name="expiryDate"
+              type="date"
+              defaultValue={listingEditor.expiry_date ? String(listingEditor.expiry_date).slice(0, 10) : ''}
+              required
+            />
             <ModalActions onClose={() => setListingEditor(null)} busy={busy} error={modalError} />
           </form>
         </EditorModal>
       )}
+
       {adminRegistrationOpen && (
         <EditorModal title="Register Admin account" onClose={() => setAdminRegistrationOpen(false)}>
           <form onSubmit={createAdmin} className="space-y-4">
@@ -434,6 +444,7 @@ const AdminHome = () => {
   );
 };
 
+// Reusable table wrapper with horizontal scroll and empty-state message
 const DataTable = ({ columns, children }) => (
   <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
     <table className="min-w-full text-left text-xs">
@@ -455,19 +466,36 @@ const StatusBadge = ({ active }) => (
   </span>
 );
 
-const EditorModal = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-      <div className="mb-5 flex items-center justify-between">
-        <h2 className="font-black text-slate-900">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
-          <X className="h-5 w-5" />
-        </button>
+// Modal dialog that closes on Escape key or clicking the backdrop
+const EditorModal = ({ title, onClose, children }) => {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="font-black text-slate-900">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
       </div>
-      {children}
     </div>
-  </div>
-);
+  );
+};
 
 const FormField = ({ label, name, ...props }) => (
   <label className="block text-xs font-bold text-slate-700">
@@ -487,6 +515,5 @@ const ModalActions = ({ onClose, busy, error, submitLabel = 'Save changes' }) =>
     </div>
   </>
 );
-
 
 export default AdminHome;
