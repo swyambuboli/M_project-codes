@@ -182,7 +182,7 @@ export class VendorDecisionEngine {
     );
 
     if (res.rows.length === 0) {
-      const err = new Error('Selected vendor does not supply this product.');
+      const err = new Error('chosen vendor does not offer this product.');
       err.statusCode = 400;
       throw err;
     }
