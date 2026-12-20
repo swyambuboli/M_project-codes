@@ -86,7 +86,7 @@ export class VendorDecisionEngine {
     return {
       items: requestedItems,
       totalVendors: vendors.length,
-      eligibleCount: eligibleVendors.length,
+     eligibleCount: eligibleVendors.length,
       hasEligibleVendor: eligibleVendors.length > 0,
       recommendedVendorId,
       executionTimeMs: Date.now() - startTime,
