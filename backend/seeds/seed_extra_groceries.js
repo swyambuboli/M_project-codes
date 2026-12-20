@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import pool from '../config/db.js';
 
+// Seed catalog items. Items with `offers` also get custom stock/price/expiry
+// for the two existing demo shopkeeper accounts; others use `basePrice`.
 const products = [
   {
     name: 'Fresh Red Onion (1 kg)',
@@ -290,12 +292,14 @@ const demoShops = [
 async function seedExtraGroceries() {
   const client = await pool.connect();
   try {
+    // Run everything in one transaction so a failure rolls back cleanly
     await client.query('BEGIN');
 
     const productIds = new Map();
     let insertedProducts = 0;
     let insertedListings = 0;
 
+    // Insert products without overwriting existing rows
     for (const product of products) {
       const insertResult = await client.query(
         `INSERT INTO products (name, category, unit, description)
@@ -305,6 +309,7 @@ async function seedExtraGroceries() {
         [product.name, product.category, product.unit, product.description]
       );
       insertedProducts += insertResult.rowCount;
+
       const productResult = await client.query(
         'SELECT id FROM products WHERE name = $1 AND is_active = TRUE',
         [product.name]
@@ -315,8 +320,10 @@ async function seedExtraGroceries() {
       productIds.set(product.name, productResult.rows[0].id);
     }
 
+    // Create the 7 Bengaluru demo shopkeeper accounts (shared demo password)
     const passwordHash = await bcrypt.hash('pass123', 10);
     const shops = [];
+
     for (const [index, shop] of demoShops.entries()) {
       const userResult = await client.query(
         `INSERT INTO users (email, password_hash, role, full_name)
@@ -326,6 +333,7 @@ async function seedExtraGroceries() {
         [shop.email, passwordHash, shop.name]
       );
       let userId = userResult.rows[0]?.id;
+
       if (!userId) {
         const existingUser = await client.query(
           'SELECT id, role, is_active FROM users WHERE email = $1',
@@ -340,12 +348,16 @@ async function seedExtraGroceries() {
       await client.query(
         `INSERT INTO shopkeeper_profiles (user_id, store_name, branch, address, latitude, longitude)
          VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (user_id) DO NOTHING`,
+         ON CONFLICT (user_id) DO UPDATE
+         SET latitude = COALESCE(shopkeeper_profiles.latitude, EXCLUDED.latitude),
+             longitude = COALESCE(shopkeeper_profiles.longitude, EXCLUDED.longitude)`,
         [userId, shop.store, shop.branch, shop.address, shop.latitude, shop.longitude]
       );
+
       shops.push({ ...shop, id: userId, index });
     }
 
+    // Add initial offers to the two existing demo shopkeepers if they exist
     const existingDemoShops = await client.query(
       `SELECT u.id, u.email
        FROM users u
@@ -353,10 +365,12 @@ async function seedExtraGroceries() {
        WHERE u.email IN ('shopkeeper@procurement.com', 'shopkeeper2@procurement.com')
          AND u.is_active = TRUE`
     );
+
     for (const shop of existingDemoShops.rows) {
       const offerIndex = shop.email === 'shopkeeper@procurement.com' ? 0 : 1;
       for (const product of products) {
         if (!product.offers) continue;
+        // Tuple format: [stock, price, wholesaleStock(unused), wholesalePrice(unused), expiryDays]
         const [stock, price, , , expiryDays] = product.offers[offerIndex];
         const result = await client.query(
           `INSERT INTO shop_stock (shopkeeper_id, product_id, available_stock, unit_price, expiry_date)
@@ -368,16 +382,7 @@ async function seedExtraGroceries() {
       }
     }
 
-    for (const shop of shops) {
-      await client.query(
-        `UPDATE shopkeeper_profiles
-         SET latitude = COALESCE(latitude, $1),
-             longitude = COALESCE(longitude, $2)
-         WHERE user_id = $3`,
-        [shop.latitude, shop.longitude, shop.id]
-      );
-    }
-
+    // Populate shop_stock for all active products across the 7 new demo shops
     const activeProducts = await client.query(
       `SELECT p.id, p.name, p.category, MIN(ss.unit_price)::numeric AS reference_price
        FROM products p
@@ -386,6 +391,7 @@ async function seedExtraGroceries() {
        GROUP BY p.id, p.name, p.category
        ORDER BY p.id`
     );
+
     const productDetails = new Map(products.map((product) => [product.name, product]));
     const priceMultipliers = [0.98, 1.02, 0.95, 1.05, 1.01, 0.93, 1.08];
     const categoryPrices = {
@@ -410,6 +416,7 @@ async function seedExtraGroceries() {
         || 50;
 
       for (const shop of shops) {
+        // Deterministic stock (20–50) and slightly varied price per shop
         const stock = 20 + ((Number(product.id) + shop.index * 7) % 31);
         const price = Math.max(1, Math.round(referencePrice * priceMultipliers[shop.index] * 100) / 100);
         const result = await client.query(
