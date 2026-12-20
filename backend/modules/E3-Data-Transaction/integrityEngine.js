@@ -32,7 +32,7 @@ export class IntegrityAndReconciliationEngine {
       [grnId, poId]
     );
     if (grnRes.rows.length === 0) {
-      const err = new Error('Goods Receipt Note (GRN) not found or does not link to this Purchase Order.');
+      const err = new Error('Goods Receipts Note (GRN) not found or does not link to this Purchase Order.');
       err.statusCode = 404;
       throw err;
     }
