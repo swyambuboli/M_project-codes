@@ -3,6 +3,7 @@ import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 
+// Wraps private routes and enforces authentication + role-based access
 export const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -11,19 +12,21 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center space-y-3">
-          <div className="w-10 h-10 border-4 border-navy-700 border-t-teal-500 rounded-full animate-spin"></div>
+          <div className="w-10 h-10 border-4 border-navy-700 border-t-teal-500 rounded-full animate-spin" />
           <p className="text-sm font-medium text-slate-600">Verifying security credentials...</p>
         </div>
       </div>
     );
   }
 
+  // Redirect unauthenticated users to the matching role login page
   if (!user) {
-    const rolePrefix = allowedRoles ? allowedRoles[0].toLowerCase() : 'customer';
+    const rolePrefix = allowedRoles?.length ? allowedRoles[0].toLowerCase() : 'customer';
     return <Navigate to={`/login/${rolePrefix}`} state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  // Block logged-in users who do not have the required role for this route
+  if (allowedRoles?.length && !allowedRoles.includes(user.role)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-red-100 text-center">
@@ -32,8 +35,9 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
           </div>
           <h2 className="text-2xl font-bold text-slate-800 mb-2">Access Restricted</h2>
           <p className="text-slate-600 text-sm mb-6">
-            Your current logged-in role is <span className="font-semibold text-navy-800">[{user.role}]</span>. 
-            This portal is strictly reserved for users with role(s): <span className="font-semibold text-navy-800">[{allowedRoles.join(', ')}]</span>.
+            Your current logged-in role is <span className="font-semibold text-navy-800">[{user.role}]</span>.{' '}
+            This portal is strictly reserved for users with role(s):{' '}
+            <span className="font-semibold text-navy-800">[{allowedRoles.join(', ')}]</span>.
           </p>
           <div className="flex flex-col space-y-3">
             <Link
