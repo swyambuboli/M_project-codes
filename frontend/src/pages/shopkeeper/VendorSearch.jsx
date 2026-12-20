@@ -29,6 +29,17 @@ const VendorSearch = () => {
   const [enquiryNotes, setEnquiryNotes] = useState('');
   const [enquirySending, setEnquirySending] = useState(false);
 
+  // Close the enquiry modal when pressing Escape
+  useEffect(() => {
+    if (!enquiryVendor) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setEnquiryVendor(null);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [enquiryVendor]);
+
+  // Evaluate all vendors against the full restock list (never split across suppliers)
   const runVendorSearch = async (items) => {
     if (!items.length) return;
     setLoading(true);
@@ -53,6 +64,7 @@ const VendorSearch = () => {
     }
   };
 
+  // Load inventory and approved requests in parallel, then pre-fill from URL params if present
   useEffect(() => {
     const initialize = async () => {
       try {
@@ -106,6 +118,7 @@ const VendorSearch = () => {
     }
   };
 
+  // Validate and add/update a product line in the restock list
   const addProduct = () => {
     const productId = Number(selectedProductId);
     const requestedQuantity = Number(quantity);
@@ -155,6 +168,7 @@ const VendorSearch = () => {
     runVendorSearch(cart);
   };
 
+  // Send the full restock basket enquiry to the selected vendor for approval
   const handleSendEnquiry = async () => {
     if (!enquiryVendor || cart.length === 0) {
       setFeedback({ type: 'error', message: 'Choose a vendor and add at least one product to your restock list.' });
@@ -259,7 +273,12 @@ const VendorSearch = () => {
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-slate-900">Restock list ({cart.length} products)</h2>
-            <button type="button" onClick={() => runVendorSearch(cart)} disabled={loading || cart.length === 0} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+            <button
+              type="button"
+              onClick={() => runVendorSearch(cart)}
+              disabled={loading || cart.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
               <Search className="h-4 w-4" /> {loading ? 'Evaluating vendors...' : 'Find one vendor for all'}
             </button>
           </div>
@@ -274,11 +293,23 @@ const VendorSearch = () => {
                     <span className="min-w-40 flex-1 text-xs font-bold text-slate-800">{product?.name || getProductName(item.productId)}</span>
                     <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
                       Qty
-                      <input type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateCartItem(item.productId, event.target.value)} className="w-24 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-800" />
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={item.quantity}
+                        onChange={(event) => updateCartItem(item.productId, event.target.value)}
+                        className="w-24 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                      />
                       {product?.unit}
                     </label>
                     {item.requestId && <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">Approved request linked</span>}
-                    <button type="button" onClick={() => removeProduct(item.productId)} aria-label={`Remove ${product?.name || 'product'}`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700">
+                    <button
+                      type="button"
+                      onClick={() => removeProduct(item.productId)}
+                      aria-label={`Remove ${product?.name || 'product'}`}
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </li>
@@ -318,12 +349,19 @@ const VendorSearch = () => {
           ) : (
             <div className="grid gap-4 p-4 lg:grid-cols-2">
               {evaluation.vendors.map((vendor) => (
-                <article key={vendor.vendor_id} className={`rounded-2xl border p-4 ${vendor.is_recommended ? 'border-emerald-300 bg-emerald-50/40' : vendor.is_eligible ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50/70'}`}>
+                <article
+                  key={vendor.vendor_id}
+                  className={`rounded-2xl border p-4 ${vendor.is_recommended ? 'border-emerald-300 bg-emerald-50/40' : vendor.is_eligible ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50/70'}`}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-slate-900">{vendor.vendor_name}</h3>
-                        {vendor.is_recommended && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800"><Sparkles className="h-3 w-3" /> BEST FIT</span>}
+                        {vendor.is_recommended && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800">
+                            <Sparkles className="h-3 w-3" /> BEST FIT
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">{vendor.company_name || 'Wholesale supplier'} · Rating {vendor.rating || '4.5'}</p>
                     </div>
@@ -389,8 +427,17 @@ const VendorSearch = () => {
       )}
 
       {enquiryVendor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="vendor-enquiry-title" className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div
+          onClick={() => setEnquiryVendor(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="vendor-enquiry-title"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
             <div>
               <h2 id="vendor-enquiry-title" className="font-bold text-slate-900">Send restock request</h2>
               <p className="mt-1 text-xs text-slate-500">This sends all listed products to {enquiryVendor.vendor_name} for approval. No stock or purchase order is created until they approve.</p>
