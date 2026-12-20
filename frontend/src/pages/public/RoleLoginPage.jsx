@@ -1,10 +1,91 @@
-﻿import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   Users, Store, Building, Truck, DollarSign,
   ShieldCheck, Lock, Mail, ArrowLeft, AlertCircle, Sparkles, Eye, EyeOff
 } from 'lucide-react';
+
+// Per-role theme, copy, features, and demo evaluation credentials
+const ROLE_CONFIGS = {
+  Customer: {
+    title: 'Customer Portal',
+    subtitle: 'Browse groceries, request price comparisons & track orders',
+    icon: Users,
+    gradient: 'from-blue-600 to-indigo-700',
+    accent: 'blue',
+    demoName: 'Arun Sharma',
+    demoOrg: 'Sharma Household Provisions',
+    demoEmail: 'customer@procurement.com',
+    demoPass: 'pass123',
+    registerLink: '/register/customer',
+    features: ['Browse grocery catalog', 'Request supplier price comparison', 'Collection only — no delivery']
+  },
+  Shopkeeper: {
+    title: 'Shopkeeper Portal',
+    subtitle: 'Approve requests, select vendors & issue POs',
+    icon: Store,
+    gradient: 'from-slate-700 to-slate-900',
+    accent: 'slate',
+    demoName: 'Rajesh Kumar Shenoy',
+    demoOrg: 'Ramesh Kirana & Provision Stores',
+    demoEmail: 'shopkeeper@procurement.com',
+    demoPass: 'pass123',
+    registerLink: '/register/shopkeeper',
+    features: ['Review incoming requests', 'E2 Vendor Selection Engine', 'Confirm Purchase Orders']
+  },
+  Vendor: {
+    title: 'Grocery Supplier Portal',
+    subtitle: 'Manage wholesale stock & respond to enquiries',
+    icon: Building,
+    gradient: 'from-teal-600 to-emerald-700',
+    accent: 'teal',
+    demoName: 'Pradeep Patil',
+    demoOrg: 'Deccan Pulses & Grains Wholesale Depot',
+    demoEmail: 'vendorc@procurement.com',
+    demoPass: 'pass123',
+    registerLink: '/register/vendor',
+    features: ['Manage grocery inventory', 'Respond to quotation enquiries', 'Submit digital invoices']
+  },
+  Warehouse: {
+    title: 'Warehouse Staff Portal',
+    subtitle: 'Inspect shipments & log goods receipts (GRN)',
+    icon: Truck,
+    gradient: 'from-amber-600 to-orange-700',
+    accent: 'amber',
+    demoName: 'Devendra Singh',
+    demoOrg: 'Central Agro Logistics Distribution Depot',
+    demoEmail: 'warehouse@procurement.com',
+    demoPass: 'pass123',
+    features: ['Inspect incoming shipments', 'Create GRN records', 'Log damaged / shortage']
+  },
+  Finance: {
+    title: 'Finance Officer Portal',
+    subtitle: 'Execute 3-way reconciliation & disburse payments',
+    icon: DollarSign,
+    gradient: 'from-violet-600 to-purple-800',
+    accent: 'violet',
+    demoName: 'Meera Krishnan',
+    demoOrg: 'Central Accounts & Disbursal Division',
+    demoEmail: 'finance@procurement.com',
+    demoPass: 'pass123',
+    registerLink: '/register/finance',
+    features: ['3-Way Reconciliation (E3)', 'Block discrepancies', 'Disburse bank payments']
+  },
+  Admin: {
+    title: 'Admin Console',
+    subtitle: 'Manage accounts, products, shops & requests',
+    icon: ShieldCheck,
+    gradient: 'from-emerald-700 to-teal-900',
+    accent: 'emerald',
+    demoName: 'FreshCart Administrator',
+    demoOrg: 'Platform Administration',
+    demoEmail: 'admin@procurement.com',
+    demoPass: 'pass123',
+    registrationNote: 'Admin accounts can only be created by an authenticated Admin in the Admin console.',
+    features: ['Manage user and shop access', 'Control catalog & shop listings', 'View all requests & orders']
+  }
+};
 
 export const RoleLoginPage = () => {
   const { roleName } = useParams();
@@ -21,88 +102,16 @@ export const RoleLoginPage = () => {
     ? roleName.charAt(0).toUpperCase() + roleName.slice(1).toLowerCase()
     : 'Customer';
 
-  const roleConfigs = {
-    Customer: {
-      title: 'Customer Portal',
-      subtitle: 'Browse groceries, request price comparisons & track orders',
-      icon: Users,
-      gradient: 'from-blue-600 to-indigo-700',
-      accent: 'blue',
-      demoName: 'Arun Sharma',
-      demoOrg: 'Sharma Household Provisions',
-      demoEmail: 'customer@procurement.com',
-      demoPass: 'pass123',
-      registerLink: '/register/customer',
-      features: ['Browse grocery catalog', 'Request supplier price comparison', 'Collection only — no delivery']
-    },
-    Shopkeeper: {
-      title: 'Shopkeeper Portal',
-      subtitle: 'Approve requests, select vendors & issue POs',
-      icon: Store,
-      gradient: 'from-slate-700 to-slate-900',
-      accent: 'slate',
-      demoName: 'Rajesh Kumar Shenoy',
-      demoOrg: 'Ramesh Kirana & Provision Stores',
-      demoEmail: 'shopkeeper@procurement.com',
-      demoPass: 'pass123',
-      registerLink: '/register/shopkeeper',
-      features: ['Review incoming requests', 'E2 Vendor Selection Engine', 'Confirm Purchase Orders']
-    },
-    Vendor: {
-      title: 'Grocery Supplier Portal',
-      subtitle: 'Manage wholesale stock & respond to enquiries',
-      icon: Building,
-      gradient: 'from-teal-600 to-emerald-700',
-      accent: 'teal',
-      demoName: 'Pradeep Patil',
-      demoOrg: 'Deccan Pulses & Grains Wholesale Depot',
-      demoEmail: 'vendorc@procurement.com',
-      demoPass: 'pass123',
-      registerLink: '/register/vendor',
-      features: ['Manage grocery inventory', 'Respond to quotation enquiries', 'Submit digital invoices']
-    },
-    Warehouse: {
-      title: 'Warehouse Staff Portal',
-      subtitle: 'Inspect shipments & log goods receipts (GRN)',
-      icon: Truck,
-      gradient: 'from-amber-600 to-orange-700',
-      accent: 'amber',
-      demoName: 'Devendra Singh',
-      demoOrg: 'Central Agro Logistics Distribution Depot',
-      demoEmail: 'warehouse@procurement.com',
-      demoPass: 'pass123',
-      features: ['Inspect incoming shipments', 'Create GRN records', 'Log damaged / shortage']
-    },
-    Finance: {
-      title: 'Finance Officer Portal',
-      subtitle: 'Execute 3-way reconciliation & disburse payments',
-      icon: DollarSign,
-      gradient: 'from-violet-600 to-purple-800',
-      accent: 'violet',
-      demoName: 'Meera Krishnan',
-      demoOrg: 'Central Accounts & Disbursal Division',
-      demoEmail: 'finance@procurement.com',
-      demoPass: 'pass123',
-      registerLink: '/register/finance',
-      features: ['3-Way Reconciliation (E3)', 'Block discrepancies', 'Disburse bank payments']
-    },
-    Admin: {
-      title: 'Admin Console',
-      subtitle: 'Manage accounts, products, shops & requests',
-      icon: ShieldCheck,
-      gradient: 'from-emerald-700 to-teal-900',
-      accent: 'emerald',
-      demoName: 'FreshCart Administrator',
-      demoOrg: 'Platform Administration',
-      demoEmail: 'admin@procurement.com',
-      demoPass: 'pass123',
-      registrationNote: 'Admin accounts can only be created by an authenticated Admin in the Admin console.',
-      features: ['Manage user and shop access', 'Control catalog & shop listings', 'View all requests & orders']
-    }
-  };
-
-  const config = roleConfigs[formattedRole] || roleConfigs.Customer;
+  const config = ROLE_CONFIGS[formattedRole] || ROLE_CONFIGS.Customer;
   const Icon = config.icon;
+
+  // Clear old form values and errors when switching between role login pages
+  useEffect(() => {
+    setEmail('');
+    setPassword('');
+    setError('');
+    setShowPass(false);
+  }, [formattedRole]);
 
   const handleFillDemo = () => {
     setEmail(config.demoEmail);
@@ -118,7 +127,7 @@ export const RoleLoginPage = () => {
       const loggedInUser = await login(email, password, formattedRole);
       navigate(`/${loggedInUser.role.toLowerCase()}/home`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please verify the  credentials.');
+      setError(err.response?.data?.message || 'Login failed. Please verify the credentials.');
     } finally {
       setLoading(false);
     }
@@ -276,7 +285,7 @@ export const RoleLoginPage = () => {
               key={r}
               to={`/login/${r}`}
               className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition ${
-                r === roleName
+                r === roleName?.toLowerCase()
                   ? 'bg-white text-slate-900'
                   : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
               }`}
