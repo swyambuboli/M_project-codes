@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LoaderCircle, Menu, Search, X } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 
+// Role-specific API endpoints to search and the route each result links to
 const SEARCH_SECTIONS = {
   Customer: [
     { path: '/customer/products', to: '/customer/home', label: 'Groceries' },
@@ -36,6 +37,7 @@ const SEARCH_SECTIONS = {
   ],
 };
 
+// Recursively pull objects with primitive fields so different API response shapes can be searched uniformly
 const collectRecords = (value) => {
   if (Array.isArray(value)) {
     return value.flatMap(collectRecords);
@@ -80,6 +82,20 @@ export const Navbar = ({ openMobile }) => {
   const [searching, setSearching] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
+  const searchContainerRef = useRef(null);
+  const searchRequestIdRef = useRef(0);
+
+  // Close the search dropdown when the user clicks outside of it
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handleSearch = async (event) => {
     event.preventDefault();
     const searchTerm = query.trim();
@@ -90,18 +106,23 @@ export const Navbar = ({ openMobile }) => {
       return;
     }
 
+    // Track the latest request so slower earlier searches don't overwrite newer results
+    const requestId = ++searchRequestIdRef.current;
     const sections = SEARCH_SECTIONS[role] || [];
     setSearching(true);
     setSearchError('');
     setResults([]);
     setIsSearchOpen(true);
 
+    // Fetch all role endpoints in parallel; Promise.allSettled keeps partial results if one fails
     const responses = await Promise.allSettled(
       sections.map(async (section) => ({
         section,
         data: (await api.get(section.path)).data,
       }))
     );
+
+    if (requestId !== searchRequestIdRef.current) return;
 
     const matchingResults = [];
     const failedSections = [];
@@ -134,6 +155,7 @@ export const Navbar = ({ openMobile }) => {
       });
     });
 
+    // Deduplicate identical matches produced from nested objects
     const uniqueResults = Array.from(
       new Map(matchingResults.map((result) => [
         `${result.section}-${result.title}-${result.description}-${result.to}`,
@@ -166,7 +188,7 @@ export const Navbar = ({ openMobile }) => {
           <Menu className="w-5 h-5" />
         </button>
         {SEARCH_SECTIONS[role] && (
-          <div className="relative w-full max-w-xl ml-2 lg:ml-0">
+          <div ref={searchContainerRef} className="relative w-full max-w-xl ml-2 lg:ml-0">
             <form onSubmit={handleSearch} className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
