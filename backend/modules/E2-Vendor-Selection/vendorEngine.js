@@ -34,7 +34,7 @@ export class VendorDecisionEngine {
 
     const requestedItems = items.map((item) => ({
       ...productsById.get(String(item.productId)),
-      productId: item.productId,
+     productId: item.productId,
       requiredQuantity: item.quantity
     }));
     const stockByVendor = new Map();
