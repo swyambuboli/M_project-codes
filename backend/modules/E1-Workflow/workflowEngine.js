@@ -46,7 +46,7 @@ export class WorkflowEngine {
       );
       return res.rows[0];
     } catch (err) {
-      console.error('Failed to dispatch notification:', err);
+      console.error('Fail  to dispatch notification:', err);
     }
   }
 
@@ -61,7 +61,7 @@ export class WorkflowEngine {
         [actorId || null, actorRole, action, entityType, entityId, JSON.stringify(details), ip]
       );
     } catch (err) {
-      console.error('Failed to write audit log:', err);
+      console.error('Unable to record audit log:', err);
     }
   }
 }
